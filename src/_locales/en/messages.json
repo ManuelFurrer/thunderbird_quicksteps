@@ -322,7 +322,7 @@
     "message": "Quick step not found"
   },
   "errorNoActionsAssigned": {
-    "message": "No quick steps assigned"
+    "message": "No actions assigned"
   },
   "errorNoMessageSelected": {
     "message": "No message selected or displayed. Open or select a message first."

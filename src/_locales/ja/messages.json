@@ -322,7 +322,7 @@
     "message": "クイックステップが見つかりません"
   },
   "errorNoActionsAssigned": {
-    "message": "クイックステップが割り当てられていません"
+    "message": "アクションが割り当てられていません"
   },
   "errorNoMessageSelected": {
     "message": "メッセージが選択または表示されていません。先にメッセージを開くか選択してください。"

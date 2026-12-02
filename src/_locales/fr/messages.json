@@ -322,7 +322,7 @@
     "message": "Action rapide introuvable"
   },
   "errorNoActionsAssigned": {
-    "message": "Aucune action rapide attribuée"
+    "message": "Aucune action assignée"
   },
   "errorNoMessageSelected": {
     "message": "Aucun message sélectionné ou affiché. Ouvrez ou sélectionnez d'abord un message."

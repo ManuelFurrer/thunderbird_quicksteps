@@ -324,7 +324,7 @@
     "message": "找不到 Quick Step"
   },
   "errorNoActionsAssigned": {
-    "message": "未分配 Quick Step"
+    "message": "未分配任何操作"
   },
   "errorNoMessageSelected": {
     "message": "未选中或未显示邮件。请先打开或选择一封邮件。"

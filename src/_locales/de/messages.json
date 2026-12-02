@@ -322,7 +322,7 @@
     "message": "Quick Step nicht gefunden"
   },
   "errorNoActionsAssigned": {
-    "message": "Keine Quick Steps zugewiesen"
+    "message": "Keine Aktionen zugewiesen"
   },
   "errorNoMessageSelected": {
     "message": "Keine Nachricht ausgewählt oder angezeigt. Öffne oder wähle zuerst eine Nachricht aus."

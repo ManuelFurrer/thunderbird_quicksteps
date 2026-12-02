@@ -322,7 +322,7 @@
     "message": "Azione rapida non trovata"
   },
   "errorNoActionsAssigned": {
-    "message": "Nessuna azione rapida assegnata"
+    "message": "Nessuna azione assegnata"
   },
   "errorNoMessageSelected": {
     "message": "Nessun messaggio selezionato o visualizzato. Apri o seleziona prima un messaggio."
