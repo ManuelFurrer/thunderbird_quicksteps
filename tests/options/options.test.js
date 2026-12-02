@@ -1,8 +1,19 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMessengerMock } from '../helpers/messenger-mock.js';
-import { createSendMessageRouter, flushPromises } from '../helpers/send-message-router.js';
+import { createSendMessageRouter } from '../helpers/send-message-router.js';
+import {
+  initializePage,
+  resetDomTest,
+  settleUi,
+  stubProperty,
+  useDomTestLifecycle
+} from '../helpers/dom-test.js';
+import { DEFAULT_SETTINGS } from '../../src/utils/quickstep-settings.js';
+
+useDomTestLifecycle();
 
 const optionsHtmlPath = resolve(process.cwd(), 'src/options/options.html');
 const optionsHtml = readFileSync(optionsHtmlPath, 'utf-8');
@@ -27,7 +38,7 @@ async function mountOptions({
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const sendMessage = createSendMessageRouter({
     GET_QUICK_STEPS: () => clone(currentSteps),
-    GET_SETTINGS: () => clone(settings ?? { autoClosePopup: false }),
+    GET_SETTINGS: () => clone({ ...DEFAULT_SETTINGS, ...settings }),
     GET_ALL_FOLDERS: () => clone(folders),
     GET_ACCOUNTS: () => clone(accounts),
     SAVE_QUICK_STEPS: (message) => {
@@ -39,17 +50,18 @@ async function mountOptions({
   });
 
   const messenger = createMessengerMock({ runtime: { sendMessage } });
-  globalThis.messenger = messenger;
+  vi.stubGlobal('messenger', messenger);
 
-  window.URL.createObjectURL = vi.fn(() => 'blob:mock-url');
-  window.URL.revokeObjectURL = vi.fn();
+  stubProperty(
+    window.URL,
+    'createObjectURL',
+    vi.fn(() => 'blob:mock-url')
+  );
+  stubProperty(window.URL, 'revokeObjectURL', vi.fn());
   vi.spyOn(window.HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  stubProperty(window.HTMLElement.prototype, 'scrollIntoView', vi.fn());
 
-  vi.resetModules();
-  await import('../../src/options/options.js');
-  document.dispatchEvent(new window.Event('DOMContentLoaded'));
-  await flushPromises();
+  await initializePage(() => import('../../src/options/options.js'));
 
   return { messenger, getSteps: () => currentSteps };
 }
@@ -60,13 +72,22 @@ function setInputFiles(input, file) {
 
 async function openStep(id) {
   document.querySelector(`.step-item[data-id="${id}"]`).click();
-  await flushPromises();
+  await settleUi();
 }
 
 describe('options page', () => {
-  afterEach(() => {
-    delete globalThis.messenger;
-    vi.restoreAllMocks();
+  it('does not reload an earlier page when a new page is mounted', async () => {
+    const first = await mountOptions();
+    expect(first.messenger.runtime.sendMessage).toHaveBeenCalledTimes(4);
+    resetDomTest();
+    const second = await mountOptions();
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    await settleUi();
+    expect(first.messenger.runtime.sendMessage).toHaveBeenCalledTimes(4);
+    expect(second.messenger.runtime.sendMessage).toHaveBeenCalledTimes(4);
+    document.getElementById('btn-new-step').click();
+    await settleUi();
+    expect(document.querySelectorAll('.step-item')).toHaveLength(1);
   });
 
   describe('rendering', () => {
@@ -136,20 +157,22 @@ describe('options page', () => {
       await mountOptions({ steps: [] });
 
       document.getElementById('btn-new-step').click();
-      await flushPromises();
+      await settleUi();
 
       expect(document.getElementById('editor').classList.contains('hidden')).toBe(false);
       expect(document.getElementById('step-name').value).toBe('');
       expect(document.querySelectorAll('.step-item')).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(document.activeElement).toBe(document.getElementById('step-name'));
     });
 
     it('refuses to save a step without a name', async () => {
       await mountOptions({ steps: [] });
       document.getElementById('btn-new-step').click();
-      await flushPromises();
+      await settleUi();
 
       document.getElementById('btn-save').click();
-      await flushPromises();
+      await settleUi();
 
       const toast = document.getElementById('toast');
       expect(toast.className).toContain('notify-error');
@@ -158,16 +181,16 @@ describe('options page', () => {
     it('refuses to save a move action with no destination folder selected', async () => {
       await mountOptions({ steps: [] });
       document.getElementById('btn-new-step').click();
-      await flushPromises();
+      await settleUi();
       document.getElementById('step-name').value = 'My Step';
       document.getElementById('step-name').dispatchEvent(new window.Event('input'));
 
       document.querySelector('.action-type-select').value = 'move';
       document.querySelector('.action-type-select').dispatchEvent(new window.Event('change'));
-      await flushPromises();
+      await settleUi();
 
       document.getElementById('btn-save').click();
-      await flushPromises();
+      await settleUi();
 
       expect(document.getElementById('toast').className).toContain('notify-error');
     });
@@ -175,13 +198,13 @@ describe('options page', () => {
     it('persists a valid step and reflects it in the sidebar', async () => {
       const { getSteps, messenger } = await mountOptions({ steps: [] });
       document.getElementById('btn-new-step').click();
-      await flushPromises();
+      await settleUi();
 
       document.getElementById('step-name').value = 'My New Step';
       document.getElementById('step-name').dispatchEvent(new window.Event('input'));
 
       document.getElementById('btn-save').click();
-      await flushPromises();
+      await settleUi();
 
       expect(document.getElementById('toast').className).toContain('notify-success');
       expect(getSteps()).toHaveLength(1);
@@ -199,7 +222,7 @@ describe('options page', () => {
     it('adds, removes and reorders actions with the up/down/remove buttons', async () => {
       await mountOptions({
         steps: [
-          { id: 's1', type: 'step', name: 'Step', enabled: true, actions: [{ type: 'mark_read' }] }
+          { id: 's1', type: 'step', name: 'Step', enabled: true, actions: [{ type: 'archive' }] }
         ]
       });
       await openStep('s1');
@@ -209,12 +232,17 @@ describe('options page', () => {
       const rows = () => document.querySelectorAll('.action-row');
 
       expect(rows()).toHaveLength(2);
+      const actionTypes = () => [...rows()].map((row) => row.querySelector('select').value);
+      expect(actionTypes()).toEqual(['archive', 'mark_read']);
 
       rows()[1].querySelector('.action-btn:not(.remove)').click();
-      expect(rows()).toHaveLength(2);
+      expect(actionTypes()).toEqual(['mark_read', 'archive']);
+
+      rows()[0].querySelectorAll('.action-btn:not(.remove)')[1].click();
+      expect(actionTypes()).toEqual(['archive', 'mark_read']);
 
       rows()[0].querySelector('.action-btn.remove').click();
-      expect(document.querySelectorAll('.action-row')).toHaveLength(1);
+      expect(actionTypes()).toEqual(['mark_read']);
     });
 
     it("toggling enabled updates the sidebar item's disabled styling immediately", async () => {
@@ -279,7 +307,7 @@ describe('options page', () => {
 
       document.getElementById('btn-delete-step').click();
       document.getElementById('confirm-ok').click();
-      await flushPromises();
+      await settleUi();
 
       expect(getSteps()).toHaveLength(0);
       expect(document.getElementById('editor').classList.contains('hidden')).toBe(true);
@@ -322,7 +350,7 @@ describe('options page', () => {
       });
 
       document.getElementById('btn-new-step').click();
-      await flushPromises();
+      await settleUi();
       expect(document.querySelectorAll('.step-item')).toHaveLength(2);
 
       await openStep('s1');
@@ -517,7 +545,7 @@ describe('options page', () => {
       checkboxes[0].dispatchEvent(new window.Event('change'));
 
       document.getElementById('btn-save').click();
-      await flushPromises();
+      await settleUi();
 
       expect(getSteps()[0].accountIds).toEqual(['a2', 'a3']);
     });
@@ -537,7 +565,7 @@ describe('options page', () => {
       checkboxes[0].dispatchEvent(new window.Event('change'));
 
       document.getElementById('btn-save').click();
-      await flushPromises();
+      await settleUi();
 
       expect(getSteps()[0].accountIds).toBeNull();
     });
@@ -586,11 +614,11 @@ describe('options page', () => {
   });
 
   describe('settings', () => {
-    it('switches to the settings view and toggles auto-close popup', async () => {
+    it('switches to the settings view and hides the editor footer', async () => {
       await mountOptions();
 
       document.getElementById('btn-nav-settings').click();
-      await flushPromises();
+      await settleUi();
 
       expect(document.getElementById('settings-view').classList.contains('hidden')).toBe(false);
       expect(document.getElementById('editor-footer').classList.contains('hidden')).toBe(true);
@@ -600,31 +628,42 @@ describe('options page', () => {
       const { messenger } = await mountOptions({ steps: [], settings: { autoClosePopup: false } });
 
       document.getElementById('btn-nav-settings').click();
-      await flushPromises();
+      await settleUi();
 
       const checkbox = document.getElementById('setting-auto-close-popup');
       expect(checkbox.checked).toBe(false);
       checkbox.checked = true;
       checkbox.dispatchEvent(new window.Event('change'));
-      await flushPromises();
+      await settleUi();
 
       expect(messenger.runtime.sendMessage).toHaveBeenCalledWith({
         type: 'SAVE_SETTINGS',
-        settings: { autoClosePopup: true }
+        settings: { ...DEFAULT_SETTINGS, autoClosePopup: true }
       });
     });
 
     it('exports steps as a downloadable JSON file', async () => {
+      vi.setSystemTime(new Date('2026-11-13T12:00:00Z'));
       await mountOptions({
         steps: [{ id: 's1', name: 'Step', enabled: true, actions: [{ type: 'mark_read' }] }]
       });
 
       document.getElementById('btn-nav-settings').click();
-      await flushPromises();
+      await settleUi();
       document.getElementById('btn-export-steps').click();
 
-      expect(window.URL.createObjectURL).toHaveBeenCalled();
-      expect(window.HTMLAnchorElement.prototype.click).toHaveBeenCalled();
+      expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1);
+      const blob = window.URL.createObjectURL.mock.calls[0][0];
+      expect(blob.type).toBe('application/json');
+      expect(JSON.parse(await blob.text())).toEqual([
+        { id: 's1', name: 'Step', enabled: true, actions: [{ type: 'mark_read' }] }
+      ]);
+      expect(window.HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+      const anchor = window.HTMLAnchorElement.prototype.click.mock.instances[0];
+      expect(anchor.download).toBe('quicksteps-export-2026-11-13.json');
+      expect(anchor.href).toBe('blob:mock-url');
+      expect(anchor.isConnected).toBe(false);
+      expect(window.URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:mock-url');
       expect(document.getElementById('toast').className).toContain('notify-success');
     });
 
@@ -634,7 +673,7 @@ describe('options page', () => {
       });
 
       document.getElementById('btn-nav-settings').click();
-      await flushPromises();
+      await settleUi();
 
       const importedRaw = [
         { name: 'Imported One', actions: [{ type: 'archive' }] },
@@ -646,12 +685,12 @@ describe('options page', () => {
       const input = document.getElementById('import-file-input');
       setInputFiles(input, file);
       input.dispatchEvent(new window.Event('change'));
-      await flushPromises();
+      await settleUi();
 
       expect(document.getElementById('import-overlay').classList.contains('hidden')).toBe(false);
 
       document.getElementById('import-merge').click();
-      await flushPromises();
+      await settleUi();
 
       expect(getSteps()).toHaveLength(3);
       expect(document.getElementById('toast').className).toContain('notify-success');
@@ -661,7 +700,7 @@ describe('options page', () => {
       const { getSteps } = await mountOptions({ steps: [] });
 
       document.getElementById('btn-nav-settings').click();
-      await flushPromises();
+      await settleUi();
 
       const importedRaw = [
         { name: 'Restricted', actions: [{ type: 'archive' }], accountIds: ['a1', 'a2'] }
@@ -672,7 +711,7 @@ describe('options page', () => {
       const input = document.getElementById('import-file-input');
       setInputFiles(input, file);
       input.dispatchEvent(new window.Event('change'));
-      await flushPromises();
+      await settleUi();
 
       expect(getSteps()[0].accountIds).toEqual(['a1', 'a2']);
     });
@@ -681,7 +720,7 @@ describe('options page', () => {
       const { getSteps } = await mountOptions({ steps: [] });
 
       document.getElementById('btn-nav-settings').click();
-      await flushPromises();
+      await settleUi();
 
       const importedRaw = [
         { name: 'Spam', actions: [{ type: 'mark_junk' }, { type: 'mark_not_junk' }] }
@@ -692,7 +731,7 @@ describe('options page', () => {
       const input = document.getElementById('import-file-input');
       setInputFiles(input, file);
       input.dispatchEvent(new window.Event('change'));
-      await flushPromises();
+      await settleUi();
 
       expect(getSteps()[0].actions).toEqual([{ type: 'mark_junk' }, { type: 'mark_not_junk' }]);
     });
@@ -701,7 +740,7 @@ describe('options page', () => {
       const { getSteps } = await mountOptions({ steps: [] });
 
       document.getElementById('btn-nav-settings').click();
-      await flushPromises();
+      await settleUi();
 
       const importedRaw = [{ name: 'Global', actions: [{ type: 'flag' }] }];
       const file = new window.File([JSON.stringify(importedRaw)], 'export.json', {
@@ -710,7 +749,7 @@ describe('options page', () => {
       const input = document.getElementById('import-file-input');
       setInputFiles(input, file);
       input.dispatchEvent(new window.Event('change'));
-      await flushPromises();
+      await settleUi();
 
       expect(getSteps()[0].accountIds).toBeNull();
     });
@@ -718,16 +757,366 @@ describe('options page', () => {
     it("rejects a file that isn't a valid quick steps export", async () => {
       await mountOptions({ steps: [] });
       document.getElementById('btn-nav-settings').click();
-      await flushPromises();
+      await settleUi();
 
       const file = new window.File(['not json'], 'bad.json', { type: 'application/json' });
       const input = document.getElementById('import-file-input');
       setInputFiles(input, file);
       input.dispatchEvent(new window.Event('change'));
-      await flushPromises();
+      await settleUi();
 
       expect(document.getElementById('toast').className).toContain('notify-error');
     });
+  });
+
+  describe('folders and sidebar search', () => {
+    const step = { id: 's1', type: 'step', name: 'Archive', actions: [{ type: 'archive' }] };
+    const nested = { id: 'nested', type: 'folder', name: 'Nested', children: [step] };
+    const folder = { id: 'folder', type: 'folder', name: 'Work', children: [nested] };
+
+    it('creates and focuses a folder, then persists its name and flattened display setting', async () => {
+      const { getSteps } = await mountOptions();
+      document.getElementById('btn-new-folder').click();
+      await settleUi();
+      expect(getSteps()).toHaveLength(1);
+      expect(getSteps()[0]).toMatchObject({ type: 'folder', children: [], isFlattened: false });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(document.activeElement).toBe(document.getElementById('folder-editor-name'));
+      const name = document.getElementById('folder-editor-name');
+      name.value = 'Projects';
+      name.dispatchEvent(new Event('input'));
+      const flattened = document.getElementById('folder-display-mode');
+      flattened.checked = true;
+      flattened.dispatchEvent(new Event('change'));
+      document.getElementById('btn-save').click();
+      await settleUi();
+      expect(getSteps()[0]).toMatchObject({ name: 'Projects', isFlattened: true });
+      expect(document.getElementById('folder-display-hint').textContent).toBe(
+        'optionsFolderFlatHint'
+      );
+      expect(document.querySelector('.folder-item .step-item-name').textContent).toBe('Projects');
+    });
+
+    it.each([
+      [0, 'step'],
+      [1, 'folder']
+    ])('creates a nested %s with the correct parent', async (buttonIndex, type) => {
+      const { getSteps } = await mountOptions({ steps: [{ ...folder, children: [] }] });
+      document.querySelectorAll('.folder-add-btn')[buttonIndex].click();
+      await settleUi();
+      const input = document.getElementById(type === 'step' ? 'step-name' : 'folder-editor-name');
+      input.value = 'New child';
+      input.dispatchEvent(new Event('input'));
+      document.getElementById('btn-save').click();
+      await settleUi();
+      expect(getSteps()).toHaveLength(1);
+      expect(getSteps()[0].children).toHaveLength(1);
+      expect(getSteps()[0].children[0]).toMatchObject({ type, name: 'New child' });
+    });
+
+    it('duplicates a complete folder tree with unique ids for every descendant', async () => {
+      const { getSteps } = await mountOptions({ steps: [folder] });
+      await openStep('folder');
+      document.getElementById('btn-duplicate-step').click();
+      await settleUi();
+      const [original, duplicate] = getSteps();
+      expect(getSteps()).toHaveLength(2);
+      expect(original).toEqual(folder);
+      expect(duplicate).toMatchObject({
+        type: 'folder',
+        name: 'optionsDuplicateCopyName:Work',
+        children: [
+          { name: 'Nested', children: [{ name: 'Archive', actions: [{ type: 'archive' }] }] }
+        ]
+      });
+      const ids = [
+        original.id,
+        original.children[0].id,
+        original.children[0].children[0].id,
+        duplicate.id,
+        duplicate.children[0].id,
+        duplicate.children[0].children[0].id
+      ];
+      expect(new Set(ids).size).toBe(6);
+      expect(ids.slice(3).every((id) => id.startsWith('qs_'))).toBe(true);
+      expect(document.querySelector('.folder-item.active').dataset.id).toBe(duplicate.id);
+    });
+
+    it('cancels folder deletion, then deletes the folder while preserving its children in place', async () => {
+      const tail = { ...step, id: 'tail', name: 'Tail' };
+      const { getSteps } = await mountOptions({ steps: [folder, tail] });
+      await openStep('folder');
+      document.getElementById('btn-delete-step').click();
+      await settleUi();
+      expect(document.getElementById('confirm-message').textContent).toBe(
+        'optionsConfirmDeleteFolderMessage:Work,1'
+      );
+      document.getElementById('confirm-cancel').click();
+      await settleUi();
+      expect(getSteps()).toEqual([folder, tail]);
+      document.getElementById('btn-delete-step').click();
+      document.getElementById('confirm-ok').click();
+      await settleUi();
+      expect(getSteps()).toEqual([nested, tail]);
+      expect(document.getElementById('folder-editor').classList.contains('hidden')).toBe(true);
+    });
+
+    it('deletes an empty folder without confirmation', async () => {
+      const { getSteps } = await mountOptions({ steps: [{ ...folder, children: [] }] });
+      await openStep('folder');
+      document.getElementById('btn-delete-step').click();
+      await settleUi();
+      expect(getSteps()).toEqual([]);
+      expect(document.getElementById('confirm-overlay').classList.contains('hidden')).toBe(true);
+    });
+
+    it('collapses and expands a folder without editing or persisting it', async () => {
+      const { messenger } = await mountOptions({ steps: [folder] });
+      const collapse = () => document.querySelector('.folder-item[data-id="folder"] .collapse-btn');
+      collapse().click();
+      expect(collapse().classList.contains('collapsed')).toBe(true);
+      expect(document.querySelector('.step-item[data-id="s1"]')).toBeNull();
+      collapse().click();
+      expect(document.querySelector('.step-item[data-id="s1"]')).not.toBeNull();
+      expect(document.getElementById('editor-placeholder').classList.contains('hidden')).toBe(
+        false
+      );
+      expect(
+        messenger.runtime.sendMessage.mock.calls.some(
+          ([message]) => message.type === 'SAVE_QUICK_STEPS'
+        )
+      ).toBe(false);
+    });
+
+    it('searches nested steps, preserves their ancestors and restores the full list when cleared', async () => {
+      await mountOptions({ steps: [folder, { ...step, id: 'other', name: 'Other' }] });
+      const search = document.getElementById('sidebar-search-input');
+      const filter = (value) => {
+        search.value = value;
+        search.dispatchEvent(new Event('input'));
+      };
+      const ids = () =>
+        [...document.querySelectorAll('.step-item')].map((element) => element.dataset.id);
+      filter('ARCHIVE');
+      expect(ids()).toEqual(['folder', 'nested', 's1']);
+      filter('missing');
+      expect(document.querySelector('.sidebar-search-empty').textContent).toBe('searchNoResults');
+      expect(document.getElementById('sidebar-empty').classList.contains('hidden')).toBe(true);
+      filter('');
+      expect(ids()).toEqual(['folder', 'nested', 's1', 'other']);
+      expect(document.querySelector('.sidebar-search-empty')).toBeNull();
+    });
+  });
+
+  describe('icons and search settings', () => {
+    it('selects a preset, normalizes a custom emoji and persists clearing the icon', async () => {
+      const { getSteps } = await mountOptions({
+        steps: [{ id: 's1', type: 'step', name: 'Step', actions: [{ type: 'flag' }] }]
+      });
+      await openStep('s1');
+      document.querySelector('.icon-picker-option[data-icon="⭐"]').click();
+      expect(document.querySelector('.step-item-icon').textContent).toBe('⭐');
+      expect(document.getElementById('icon-picker-preview').textContent).toBe('⭐');
+      const custom = document.getElementById('icon-picker-custom');
+      custom.value = ' 👩🏽‍💻⭐ ';
+      custom.dispatchEvent(new Event('change'));
+      document.getElementById('btn-save').click();
+      await settleUi();
+      expect(getSteps()[0].icon).toBe('👩🏽‍💻');
+      document.getElementById('icon-picker-none').click();
+      expect(document.querySelector('.step-item-icon')).toBeNull();
+      document.getElementById('btn-save').click();
+      await settleUi();
+      expect(getSteps()[0].icon).toBeNull();
+    });
+
+    it('persists search visibility and disables the threshold input when search is hidden', async () => {
+      const { messenger } = await mountOptions();
+      document.getElementById('btn-nav-settings').click();
+      await settleUi();
+      const enabled = document.getElementById('setting-show-search-bar');
+      expect(enabled.checked).toBe(true);
+      enabled.checked = false;
+      enabled.dispatchEvent(new Event('change'));
+      await settleUi();
+      expect(document.getElementById('setting-search-bar-min-steps').disabled).toBe(true);
+      expect(messenger.runtime.sendMessage).toHaveBeenCalledWith({
+        type: 'SAVE_SETTINGS',
+        settings: { ...DEFAULT_SETTINGS, showSearchBar: false }
+      });
+      enabled.checked = true;
+      enabled.dispatchEvent(new Event('change'));
+      await settleUi();
+      expect(document.getElementById('setting-search-bar-min-steps').disabled).toBe(false);
+      expect(messenger.runtime.sendMessage).toHaveBeenLastCalledWith({
+        type: 'SAVE_SETTINGS',
+        settings: DEFAULT_SETTINGS
+      });
+    });
+
+    it.each([
+      ['0', 0],
+      ['1000', 999],
+      ['-1', 5],
+      ['', 5]
+    ])('normalizes and persists a search threshold of %s', async (input, expected) => {
+      const { messenger } = await mountOptions();
+      document.getElementById('btn-nav-settings').click();
+      await settleUi();
+      const threshold = document.getElementById('setting-search-bar-min-steps');
+      threshold.value = input;
+      threshold.dispatchEvent(new Event('change'));
+      await settleUi();
+      expect(threshold.value).toBe(String(expected));
+      expect(messenger.runtime.sendMessage).toHaveBeenLastCalledWith({
+        type: 'SAVE_SETTINGS',
+        settings: { ...DEFAULT_SETTINGS, searchBarMinSteps: expected }
+      });
+    });
+  });
+
+  describe('import choices and failures', () => {
+    const existing = { id: 's1', type: 'step', name: 'Existing', actions: [{ type: 'flag' }] };
+    const imported = { id: 'old-import-id', name: 'Imported', actions: [{ type: 'archive' }] };
+
+    async function importFile(value) {
+      document.getElementById('btn-nav-settings').click();
+      await settleUi();
+      const input = document.getElementById('import-file-input');
+      setInputFiles(
+        input,
+        new File([JSON.stringify(value)], 'steps.json', { type: 'application/json' })
+      );
+      input.dispatchEvent(new Event('change'));
+      await settleUi();
+    }
+
+    it('leaves stored steps unchanged when import is cancelled', async () => {
+      const { messenger, getSteps } = await mountOptions({ steps: [existing] });
+      await importFile([imported]);
+      document.getElementById('import-cancel').click();
+      await settleUi();
+      expect(getSteps()).toEqual([existing]);
+      expect(
+        messenger.runtime.sendMessage.mock.calls.some(
+          ([message]) => message.type === 'SAVE_QUICK_STEPS'
+        )
+      ).toBe(false);
+    });
+
+    it('replaces existing steps and regenerates all imported ids', async () => {
+      const { getSteps } = await mountOptions({ steps: [existing] });
+      await importFile({
+        steps: [
+          {
+            type: 'folder',
+            id: 'old-folder-id',
+            name: 'Imported folder',
+            isFlattened: true,
+            children: [imported]
+          }
+        ]
+      });
+      document.getElementById('import-replace').click();
+      await settleUi();
+      expect(getSteps()).toHaveLength(1);
+      const folder = getSteps()[0];
+      expect(folder).toMatchObject({
+        type: 'folder',
+        name: 'Imported folder',
+        isFlattened: true,
+        children: [{ name: 'Imported' }]
+      });
+      expect(folder.id).toMatch(/^qs_/);
+      expect(folder.children[0].id).toMatch(/^qs_/);
+      expect(folder.id).not.toBe(folder.children[0].id);
+      expect(folder.id).not.toBe('old-folder-id');
+      expect(folder.children[0].id).not.toBe('old-import-id');
+    });
+
+    it('normalizes imported properties, removes unsupported actions and retains valid folder destinations', async () => {
+      const { getSteps } = await mountOptions();
+      await importFile([
+        null,
+        'invalid',
+        { name: 'No actions' },
+        { name: 'Unknown', actions: [{ type: 'unknown' }] },
+        {
+          name: 123,
+          color: 123,
+          accountIds: [],
+          icon: ' 👩🏽‍💻⭐ ',
+          enabled: false,
+          requireConfirmation: true,
+          actions: [
+            null,
+            { type: 'unknown' },
+            { type: 'copy', folder: { id: 'f1', name: 'Inbox', accountId: 'a1', unexpected: true } }
+          ]
+        }
+      ]);
+      expect(getSteps()).toHaveLength(1);
+      expect(getSteps()[0]).toEqual({
+        id: expect.stringMatching(/^qs_/),
+        type: 'step',
+        name: '',
+        color: '#0078D4',
+        accountIds: null,
+        icon: '👩🏽‍💻',
+        enabled: false,
+        requireConfirmation: true,
+        actions: [
+          {
+            type: 'copy',
+            folder: { id: 'f1', name: 'Inbox', path: '', accountId: 'a1', accountName: '' }
+          }
+        ]
+      });
+    });
+
+    it.each([
+      [{}, 'notify-error'],
+      [[], 'notify-info'],
+      [[{ actions: [{ type: 'unknown' }] }], 'notify-info']
+    ])('does not save an invalid or empty export: %j', async (value, notification) => {
+      const { messenger, getSteps } = await mountOptions();
+      await importFile(value);
+      expect(getSteps()).toEqual([]);
+      expect(document.getElementById('toast').className).toContain(notification);
+      expect(
+        messenger.runtime.sendMessage.mock.calls.some(
+          ([message]) => message.type === 'SAVE_QUICK_STEPS'
+        )
+      ).toBe(false);
+    });
+
+    it.each(['save-step', 'save-settings', 'import'])(
+      'reports a rejected persistence request for %s',
+      async (operation) => {
+        const fail = () => Promise.reject(new Error('disk full'));
+        const { getSteps } = await mountOptions({
+          steps: [existing],
+          routerOverrides: { SAVE_QUICK_STEPS: fail, SAVE_SETTINGS: fail }
+        });
+        if (operation === 'save-step') {
+          await openStep('s1');
+          document.getElementById('btn-save').click();
+        } else if (operation === 'save-settings') {
+          document.getElementById('btn-nav-settings').click();
+          await settleUi();
+          document.getElementById('setting-auto-close-popup').dispatchEvent(new Event('change'));
+        } else {
+          await importFile([imported]);
+          document.getElementById('import-merge').click();
+        }
+        await settleUi();
+        expect(document.getElementById('toast').className).toContain('notify-error');
+        expect(document.getElementById('toast').textContent).toBe(
+          'optionsToastSaveError:disk full'
+        );
+        expect(getSteps()).toEqual([existing]);
+      }
+    );
   });
 
   describe('duplicate step', () => {
@@ -759,7 +1148,7 @@ describe('options page', () => {
       await openStep('s1');
 
       document.getElementById('btn-duplicate-step').click();
-      await flushPromises();
+      await settleUi();
 
       expect(getSteps()).toHaveLength(2);
       expect(getSteps()[1].id).not.toBe('s1');
@@ -772,7 +1161,7 @@ describe('options page', () => {
       await openStep('s1');
 
       document.getElementById('btn-duplicate-step').click();
-      await flushPromises();
+      await settleUi();
 
       const dupId = getSteps()[1].id;
       expect(
@@ -786,7 +1175,7 @@ describe('options page', () => {
       await openStep('s1');
 
       document.getElementById('btn-duplicate-step').click();
-      await flushPromises();
+      await settleUi();
 
       const dup = getSteps()[1];
       expect(dup.color).toBe('#4CAF50');
@@ -803,7 +1192,7 @@ describe('options page', () => {
       document.getElementById('step-name').dispatchEvent(new window.Event('input'));
 
       document.getElementById('btn-duplicate-step').click();
-      await flushPromises();
+      await settleUi();
 
       expect(getSteps()[0].name).toBe('Modified');
       expect(getSteps()[1].name).toBe('optionsDuplicateCopyName:Modified');
@@ -814,7 +1203,7 @@ describe('options page', () => {
       await openStep('s1');
 
       document.getElementById('btn-duplicate-step').click();
-      await flushPromises();
+      await settleUi();
 
       expect(messenger.runtime.sendMessage).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'SAVE_QUICK_STEPS', steps: expect.any(Array) })
@@ -826,7 +1215,7 @@ describe('options page', () => {
       await openStep('s1');
 
       document.getElementById('btn-duplicate-step').click();
-      await flushPromises();
+      await settleUi();
 
       expect(document.getElementById('toast').className).toContain('notify-success');
     });
@@ -836,7 +1225,7 @@ describe('options page', () => {
       await openStep('s1');
 
       document.getElementById('btn-duplicate-step').click();
-      await flushPromises();
+      await settleUi();
 
       expect(document.querySelectorAll('.step-item')).toHaveLength(2);
     });

@@ -22,4 +22,8 @@ describe('normalizeStepIcon', () => {
   it('presets are all valid single graphemes', () => {
     for (const icon of STEP_ICON_PRESETS) expect(normalizeStepIcon(icon)).toBe(icon);
   });
+
+  it.each(['👩🏽‍💻', '👨‍👩‍👧‍👦', '🇨🇭', 'e\u0301', '1️⃣'])('preserves the complete grapheme %s', (icon) => {
+    expect(normalizeStepIcon(`  ${icon}⭐  `)).toBe(icon);
+  });
 });

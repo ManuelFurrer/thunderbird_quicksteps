@@ -11,7 +11,3 @@ export function createSendMessageRouter(handlers) {
     }
   });
 }
-
-export function flushPromises() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}

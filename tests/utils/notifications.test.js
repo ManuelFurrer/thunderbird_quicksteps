@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { notify } from '../../src/utils/notifications.js';
 
@@ -11,6 +12,7 @@ describe('notify', () => {
   });
 
   afterEach(() => {
+    vi.clearAllTimers();
     vi.useRealTimers();
   });
 
@@ -61,5 +63,19 @@ describe('notify', () => {
 
     vi.advanceTimersByTime(200);
     expect(elm.classList.contains('hidden')).toBe(true);
+  });
+
+  it('keeps hide timers independent for different elements', () => {
+    const other = document.createElement('div');
+    notify({ elm, message: 'First', duration: 100 });
+    notify({ elm: other, message: 'Other', duration: 200 });
+    vi.advanceTimersByTime(50);
+    notify({ elm, message: 'Updated', type: 'error', duration: 300 });
+    vi.advanceTimersByTime(150);
+    expect(other.classList.contains('hidden')).toBe(true);
+    expect(elm.className).toBe('notify-error');
+    vi.advanceTimersByTime(150);
+    expect(elm.classList.contains('hidden')).toBe(true);
+    expect(elm.textContent).toBe('Updated');
   });
 });

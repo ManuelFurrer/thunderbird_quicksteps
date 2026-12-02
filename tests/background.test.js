@@ -4,7 +4,7 @@ import { createMessengerMock } from './helpers/messenger-mock.js';
 async function loadBackground(messengerOverrides = {}) {
   vi.resetModules();
   const messenger = createMessengerMock(messengerOverrides);
-  globalThis.messenger = messenger;
+  vi.stubGlobal('messenger', messenger);
   await import('../src/background.js');
   const listener = messenger.runtime.onMessage.addListener.mock.calls[0][0];
   return { messenger, listener };
@@ -12,7 +12,7 @@ async function loadBackground(messengerOverrides = {}) {
 
 describe('background', () => {
   afterEach(() => {
-    delete globalThis.messenger;
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -80,13 +80,14 @@ describe('background', () => {
           actions: [{ type: 'flag' }]
         }
       ];
-      const { listener } = await loadBackground({
+      const { messenger, listener } = await loadBackground({
         storage: { local: { get: vi.fn(() => ({ quicksteps: existing, schemaVersion: 1 })) } }
       });
 
       const steps = await listener({ type: 'GET_QUICK_STEPS' });
 
       expect(steps).toEqual(existing);
+      expect(messenger.storage.local.set).not.toHaveBeenCalled();
     });
 
     it('filters to only enabled steps when onlyEnabled is true', async () => {
@@ -401,7 +402,7 @@ describe('background', () => {
       const step = baseStep({
         actions: [{ type: 'mark_read' }, { type: 'move' }, { type: 'archive' }]
       });
-      const { listener } = await loadBackground({
+      const { messenger, listener } = await loadBackground({
         storage: { local: { get: vi.fn(() => ({ quicksteps: [step] })) } },
         messageDisplay: {
           getDisplayedMessages: vi.fn(() => Promise.resolve({ messages: [{ id: 'm1' }] }))
@@ -414,6 +415,7 @@ describe('background', () => {
         tabId: 1
       });
 
+      expect(messenger.messages.archive).not.toHaveBeenCalled();
       expect(result.success).toBe(false);
       expect(result.anySucceeded).toBe(true);
       expect(result.results).toEqual([
@@ -513,6 +515,303 @@ describe('background', () => {
       const result = await listener({ type: 'EXECUTE_QUICK_STEP', quickStepId: 'step1', tabId: 1 });
 
       expect(result.errors).toEqual(['errorUnknownActionType']);
+    });
+  });
+
+  describe('tree migration and filtering', () => {
+    it('migrates legacy and nested steps once, removes invalid entries and preserves properties', async () => {
+      const stored = [
+        null,
+        false,
+        { id: 'legacy', name: 'Legacy', icon: '⭐' },
+        {
+          id: 'folder',
+          type: 'folder',
+          name: 'Folder',
+          isFlattened: true,
+          children: [
+            null,
+            { id: 'nested', actions: [{ type: 'flag' }] },
+            { id: 'empty', type: 'folder' }
+          ]
+        }
+      ];
+      const { messenger, listener } = await loadBackground();
+      await messenger.storage.local.set({ quicksteps: stored });
+      messenger.storage.local.set.mockClear();
+      const migrated = await listener({ type: 'GET_QUICK_STEPS' });
+      expect(migrated).toEqual([
+        { type: 'step', id: 'legacy', name: 'Legacy', icon: '⭐' },
+        {
+          id: 'folder',
+          type: 'folder',
+          name: 'Folder',
+          isFlattened: true,
+          children: [
+            { type: 'step', id: 'nested', actions: [{ type: 'flag' }] },
+            { id: 'empty', type: 'folder', children: [] }
+          ]
+        }
+      ]);
+      expect(messenger.storage.local.set).toHaveBeenCalledExactlyOnceWith({
+        quicksteps: migrated,
+        schemaVersion: 1
+      });
+      await expect(listener({ type: 'GET_QUICK_STEPS' })).resolves.toEqual(migrated);
+      expect(messenger.storage.local.set).toHaveBeenCalledTimes(1);
+      expect(stored[2]).not.toHaveProperty('type');
+    });
+
+    it('preserves an intentionally empty saved list without reseeding defaults', async () => {
+      const { messenger, listener } = await loadBackground({
+        storage: { local: { get: vi.fn().mockResolvedValue({ quicksteps: [], schemaVersion: 1 }) } }
+      });
+      await expect(listener({ type: 'GET_QUICK_STEPS' })).resolves.toEqual([]);
+      expect(messenger.storage.local.set).not.toHaveBeenCalled();
+    });
+
+    it('filters at every depth, prunes empty enabled folders and treats empty accountIds as global', async () => {
+      const visible = { id: 'visible', type: 'step', accountIds: ['a1'] };
+      const global = { id: 'global', type: 'step', accountIds: [] };
+      const stored = [
+        {
+          id: 'root',
+          type: 'folder',
+          children: [
+            {
+              id: 'nested',
+              type: 'folder',
+              children: [visible, { id: 'wrong-account', type: 'step', accountIds: ['a2'] }]
+            },
+            {
+              id: 'disabled-folder',
+              type: 'folder',
+              children: [{ id: 'disabled', type: 'step', enabled: false }]
+            },
+            global
+          ]
+        }
+      ];
+      const original = structuredClone(stored);
+      const { listener } = await loadBackground({
+        storage: {
+          local: { get: vi.fn().mockResolvedValue({ quicksteps: stored, schemaVersion: 1 }) }
+        }
+      });
+      expect(
+        await listener({ type: 'GET_QUICK_STEPS', onlyEnabled: true, accountId: 'a1' })
+      ).toEqual([
+        { ...stored[0], children: [{ ...stored[0].children[0], children: [visible] }, global] }
+      ]);
+      expect(stored).toEqual(original);
+    });
+
+    it('retains empty folders for the editor when onlyEnabled is false', async () => {
+      const folder = {
+        id: 'folder',
+        type: 'folder',
+        children: [{ id: 'step', type: 'step', accountIds: ['a2'] }]
+      };
+      const { listener } = await loadBackground({
+        storage: {
+          local: { get: vi.fn().mockResolvedValue({ quicksteps: [folder], schemaVersion: 1 }) }
+        }
+      });
+      await expect(listener({ type: 'GET_QUICK_STEPS', accountId: 'a1' })).resolves.toEqual([
+        { ...folder, children: [] }
+      ]);
+    });
+
+    it('excludes the Gmail container while retaining its real subfolders', async () => {
+      const { messenger, listener } = await loadBackground({
+        accounts: {
+          list: vi.fn().mockResolvedValue([
+            {
+              id: 'a1',
+              name: 'Work',
+              rootFolder: {
+                subFolders: [
+                  {
+                    id: 'container',
+                    name: '[Gmail]',
+                    subFolders: [{ id: 'archive', name: 'All Mail', path: '/[Gmail]/All Mail' }]
+                  }
+                ]
+              }
+            }
+          ])
+        }
+      });
+      await expect(listener({ type: 'GET_ALL_FOLDERS' })).resolves.toEqual([
+        {
+          id: 'archive',
+          name: 'All Mail',
+          path: '/[Gmail]/All Mail',
+          accountId: 'a1',
+          accountName: 'Work'
+        }
+      ]);
+      expect(messenger.accounts.list).toHaveBeenCalledExactlyOnceWith(true);
+    });
+  });
+
+  describe('execution fallbacks and failures', () => {
+    async function setupExecution(
+      overrides = {},
+      steps = [{ id: 's1', type: 'step', actions: [{ type: 'delete' }] }]
+    ) {
+      const { messenger, listener } = await loadBackground({
+        ...overrides,
+        storage: {
+          local: { get: vi.fn().mockResolvedValue({ quicksteps: steps, schemaVersion: 1 }) }
+        }
+      });
+      return {
+        messenger,
+        execute: (tabId = 42) => listener({ type: 'EXECUTE_QUICK_STEP', quickStepId: 's1', tabId })
+      };
+    }
+
+    it('finds nested steps and passes all selected message ids to ordinary deletion', async () => {
+      const { messenger, execute } = await setupExecution(
+        {
+          mailTabs: {
+            getSelectedMessages: vi.fn().mockResolvedValue({ messages: [{ id: 1 }, { id: 2 }] })
+          }
+        },
+        [
+          {
+            type: 'folder',
+            id: 'folder',
+            children: [{ id: 's1', type: 'step', actions: [{ type: 'delete' }] }]
+          }
+        ]
+      );
+      const result = await execute();
+      expect(messenger.messageDisplay.getDisplayedMessages).toHaveBeenCalledExactlyOnceWith(42);
+      expect(messenger.mailTabs.getSelectedMessages).toHaveBeenCalledExactlyOnceWith(42);
+      expect(messenger.messages.delete).toHaveBeenCalledExactlyOnceWith([1, 2]);
+      expect(result).toMatchObject({ success: true, messageCount: 2, errors: [] });
+    });
+
+    it('prefers displayed messages over selected messages', async () => {
+      const { messenger, execute } = await setupExecution({
+        messageDisplay: {
+          getDisplayedMessages: vi.fn().mockResolvedValue({ messages: [{ id: 9 }] })
+        }
+      });
+      await execute();
+      expect(messenger.mailTabs.getSelectedMessages).not.toHaveBeenCalled();
+      expect(messenger.messages.delete).toHaveBeenCalledExactlyOnceWith([9]);
+    });
+
+    it('falls back to selected messages when the display API rejects', async () => {
+      const { messenger, execute } = await setupExecution({
+        messageDisplay: {
+          getDisplayedMessages: vi.fn().mockRejectedValue(new Error('not displayed'))
+        },
+        mailTabs: { getSelectedMessages: vi.fn().mockResolvedValue({ messages: [{ id: 3 }] }) }
+      });
+      await expect(execute()).resolves.toMatchObject({ success: true, messageCount: 1 });
+      expect(messenger.messages.delete).toHaveBeenCalledExactlyOnceWith([3]);
+    });
+
+    it('reports no selection if both message APIs reject', async () => {
+      const { messenger, execute } = await setupExecution({
+        messageDisplay: {
+          getDisplayedMessages: vi.fn().mockRejectedValue(new Error('display failed'))
+        },
+        mailTabs: { getSelectedMessages: vi.fn().mockRejectedValue(new Error('selection failed')) }
+      });
+      await expect(execute()).resolves.toEqual({
+        success: false,
+        errors: ['errorNoMessageSelected']
+      });
+      expect(messenger.messages.delete).not.toHaveBeenCalled();
+    });
+
+    it('avoids message APIs when no tab is available', async () => {
+      const { messenger, execute } = await setupExecution();
+      await expect(execute(null)).resolves.toEqual({
+        success: false,
+        errors: ['errorNoMessageSelected']
+      });
+      expect(messenger.messageDisplay.getDisplayedMessages).not.toHaveBeenCalled();
+      expect(messenger.mailTabs.getSelectedMessages).not.toHaveBeenCalled();
+    });
+
+    it('reports first-action rejection and does not run later actions', async () => {
+      const { messenger, execute } = await setupExecution(
+        {
+          messageDisplay: {
+            getDisplayedMessages: vi.fn().mockResolvedValue({ messages: [{ id: 1 }] })
+          },
+          messages: { delete: vi.fn().mockRejectedValue(new Error('permission denied')) }
+        },
+        [{ id: 's1', type: 'step', actions: [{ type: 'delete' }, { type: 'archive' }] }]
+      );
+      await expect(execute()).resolves.toEqual({
+        success: false,
+        anySucceeded: false,
+        messageCount: 1,
+        results: [{ action: 'delete', success: false, error: 'permission denied' }],
+        errors: ['permission denied']
+      });
+      expect(messenger.messages.archive).not.toHaveBeenCalled();
+    });
+
+    it('awaits completion of one action before starting the next', async () => {
+      const firstAction = Promise.withResolvers();
+      const started = Promise.withResolvers();
+      const { messenger, execute } = await setupExecution(
+        {
+          messageDisplay: {
+            getDisplayedMessages: vi.fn().mockResolvedValue({ messages: [{ id: 1 }] })
+          },
+          messages: {
+            delete: vi.fn(() => {
+              started.resolve();
+              return firstAction.promise;
+            })
+          }
+        },
+        [{ id: 's1', type: 'step', actions: [{ type: 'delete' }, { type: 'archive' }] }]
+      );
+      const execution = execute();
+      await started.promise;
+      expect(messenger.messages.delete).toHaveBeenCalledTimes(1);
+      expect(messenger.messages.archive).not.toHaveBeenCalled();
+      firstAction.resolve();
+      await expect(execution).resolves.toMatchObject({ success: true });
+      expect(messenger.messages.archive).toHaveBeenCalledExactlyOnceWith([1]);
+    });
+
+    it('marks each selected message unread', async () => {
+      const { messenger, execute } = await setupExecution(
+        {
+          mailTabs: {
+            getSelectedMessages: vi.fn().mockResolvedValue({ messages: [{ id: 1 }, { id: 2 }] })
+          }
+        },
+        [{ id: 's1', type: 'step', actions: [{ type: 'mark_unread' }] }]
+      );
+      await expect(execute()).resolves.toMatchObject({ success: true, messageCount: 2 });
+      expect(messenger.messages.update.mock.calls).toEqual([
+        [1, { read: false }],
+        [2, { read: false }]
+      ]);
+    });
+  });
+
+  describe('storage failures', () => {
+    it.each([
+      { type: 'SAVE_QUICK_STEPS', steps: [] },
+      { type: 'SAVE_SETTINGS', settings: {} }
+    ])('does not report success for a rejected $type write', async (message) => {
+      const { listener } = await loadBackground({
+        storage: { local: { set: vi.fn().mockRejectedValue(new Error('disk full')) } }
+      });
+      await expect(listener(message)).rejects.toThrow('disk full');
     });
   });
 
