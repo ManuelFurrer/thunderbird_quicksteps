@@ -26,6 +26,7 @@ Currently, the following languages are supported:
 - Japanese (`ja`)
 - Russian (`ru`)
 - Chinese (Simplified) (`zh-CN`)
+- Polish (`pl`)
 
 Some of these translations were generated using AI and may contain inaccuracies. If you spot a mistake, feel free to open an [issue](https://github.com/ManuelFurrer/thunderbird_quicksteps/issues).
 

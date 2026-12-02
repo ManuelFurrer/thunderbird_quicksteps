@@ -1,0 +1,489 @@
+{
+  "extensionName": {
+    "message": "QuickSteps"
+  },
+  "extensionDescription": {
+    "message": "Twórz konfigurowalne przyciski Quick Step, aby wykonywać wiele operacji na wiadomościach e-mail jednym kliknięciem."
+  },
+  "popupTitle": {
+    "message": "QuickSteps"
+  },
+  "popupSettingsTitle": {
+    "message": "Zarządzaj Quick Steps"
+  },
+  "popupLoading": {
+    "message": "Wczytywanie…"
+  },
+  "popupNoStepsTitle": {
+    "message": "Brak Quick Steps."
+  },
+  "popupNoStepsSub": {
+    "message": "Twórz przyciski automatyzujące operacje na wiadomościach e-mail."
+  },
+  "popupCreateFirst": {
+    "message": "Utwórz pierwszy Quick Step"
+  },
+  "popupConfirmMessage": {
+    "message": "Wykonać „$NAME$”?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "popupConfirmYes": {
+    "message": "Tak"
+  },
+  "popupConfirmNo": {
+    "message": "Nie"
+  },
+  "statusAppliedSingle": {
+    "message": "Wykonano „$NAME$” dla 1 wiadomości",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "statusAppliedMultiple": {
+    "message": "Wykonano „$NAME$”. Liczba wiadomości: $COUNT$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusAppliedWithErrors": {
+    "message": "Wykonano „$NAME$” (liczba wiadomości: $COUNT$), ale niektóre operacje się nie powiodły $ERROR$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      },
+      "error": {
+        "content": "$3"
+      }
+    }
+  },
+  "statusActionFailed": {
+    "message": "Operacja nie powiodła się"
+  },
+  "statusNoMailTab": {
+    "message": "Nie można znaleźć aktywnej karty poczty."
+  },
+  "statusLoadError": {
+    "message": "Nie można wczytać Quick Steps: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "statusError": {
+    "message": "Błąd: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionMoveLabel": {
+    "message": "Przenieś → $FOLDER$",
+    "placeholders": {
+      "folder": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionCopyLabel": {
+    "message": "Kopiuj → $FOLDER$",
+    "placeholders": {
+      "folder": {
+        "content": "$1"
+      }
+    }
+  },
+  "actionDeleteTrash": {
+    "message": "Usuń (do kosza)"
+  },
+  "actionDeletePermanent": {
+    "message": "Usuń trwale"
+  },
+  "actionArchive": {
+    "message": "Archiwizuj"
+  },
+  "actionMarkRead": {
+    "message": "Oznacz jako przeczytane"
+  },
+  "actionMarkUnread": {
+    "message": "Oznacz jako nieprzeczytane"
+  },
+  "actionFlag": {
+    "message": "Oznacz gwiazdką"
+  },
+  "actionUnflag": {
+    "message": "Usuń gwiazdkę"
+  },
+  "actionMarkJunk": {
+    "message": "Oznacz jako spam"
+  },
+  "actionMarkNotJunk": {
+    "message": "To nie jest spam"
+  },
+  "optionsTitle": {
+    "message": "QuickSteps — Ustawienia"
+  },
+  "optionsSidebarTitle": {
+    "message": "QuickSteps"
+  },
+  "optionsNewStep": {
+    "message": "Nowy"
+  },
+  "optionsNoStepsYet": {
+    "message": "Brak Quick Steps."
+  },
+  "optionsClickNewHint": {
+    "message": "Kliknij $STRONG$, aby utworzyć Quick Step.",
+    "placeholders": {
+      "strong": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsClickNewHintStrong": {
+    "message": "+ Nowy"
+  },
+  "optionsPlaceholderTitle": {
+    "message": "QuickSteps"
+  },
+  "optionsPlaceholderSelectOrCreate": {
+    "message": "Wybierz Quick Step po lewej stronie, aby go edytować, lub kliknij $STRONG$, aby utworzyć nowy.",
+    "placeholders": {
+      "strong": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsPlaceholderHint": {
+    "message": "Quick Steps umożliwiają wykonanie serii operacji na wybranych wiadomościach e-mail jednym kliknięciem."
+  },
+  "optionsStepNamePlaceholder": {
+    "message": "Nazwa Quick Step…"
+  },
+  "optionsSectionAppearance": {
+    "message": "Wygląd"
+  },
+  "optionsColorLabel": {
+    "message": "Kolor"
+  },
+  "optionsRequireConfirmationLabel": {
+    "message": "Pytaj o potwierdzenie przed wykonaniem"
+  },
+  "optionsSectionActions": {
+    "message": "Operacje"
+  },
+  "optionsSectionActionsHint": {
+    "message": "Wykonywane kolejno, od góry do dołu"
+  },
+  "optionsNoActionsYet": {
+    "message": "Brak operacji"
+  },
+  "optionsAddAction": {
+    "message": "+ Dodaj operację"
+  },
+  "optionsDelete": {
+    "message": "Usuń"
+  },
+  "optionsSave": {
+    "message": "Zapisz"
+  },
+  "optionsMoveUpTitle": {
+    "message": "Przenieś w górę"
+  },
+  "optionsMoveDownTitle": {
+    "message": "Przenieś w dół"
+  },
+  "optionsRemoveTitle": {
+    "message": "Usuń"
+  },
+  "optionsSelectFolderPlaceholder": {
+    "message": "— Wybierz folder docelowy —"
+  },
+  "optionsFoldersLoading": {
+    "message": "Wczytywanie folderów…"
+  },
+  "optionsActionTypeMoveLabel": {
+    "message": "Przenieś do folderu…"
+  },
+  "optionsActionTypeCopyLabel": {
+    "message": "Kopiuj do folderu…"
+  },
+  "optionsActionTypeMarkReadLabel": {
+    "message": "Oznacz jako przeczytane"
+  },
+  "optionsActionTypeMarkUnreadLabel": {
+    "message": "Oznacz jako nieprzeczytane"
+  },
+  "optionsActionTypeFlagLabel": {
+    "message": "Oznacz gwiazdką"
+  },
+  "optionsActionTypeUnflagLabel": {
+    "message": "Usuń gwiazdkę"
+  },
+  "optionsActionTypeMarkJunkLabel": {
+    "message": "Oznacz jako spam"
+  },
+  "optionsActionTypeMarkNotJunkLabel": {
+    "message": "To nie jest spam"
+  },
+  "optionsActionTypeArchiveLabel": {
+    "message": "Archiwizuj"
+  },
+  "optionsActionTypeDeleteLabel": {
+    "message": "Usuń (do kosza)"
+  },
+  "optionsActionTypeDeletePermanentLabel": {
+    "message": "Usuń trwale"
+  },
+  "optionsConfirmDeleteMessage": {
+    "message": "Usunąć „$NAME$”?\n\nTej operacji nie można cofnąć.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsConfirmCancel": {
+    "message": "Anuluj"
+  },
+  "optionsConfirmDelete": {
+    "message": "Usuń"
+  },
+  "optionsToastSaved": {
+    "message": "Zmiany zapisane"
+  },
+  "optionsToastDeleted": {
+    "message": "Quick Step został usunięty."
+  },
+  "optionsToastNameRequired": {
+    "message": "Wprowadź nazwę Quick Step."
+  },
+  "optionsToastFolderRequired": {
+    "message": "Wybierz folder docelowy dla wszystkich operacji przenoszenia i kopiowania."
+  },
+  "optionsToastSaveError": {
+    "message": "Błąd podczas zapisywania: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsToastDeleteError": {
+    "message": "Błąd podczas usuwania: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsToastLoadError": {
+    "message": "Nie można wczytać Quick Steps: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsNoActionsAssigned": {
+    "message": "Brak operacji"
+  },
+  "defaultStep1Name": {
+    "message": "Archiwizuj i oznacz jako przeczytane"
+  },
+  "defaultStep2Name": {
+    "message": "Usuń"
+  },
+  "defaultStep3Name": {
+    "message": "Oznacz gwiazdką i pozostaw jako nieprzeczytane"
+  },
+  "errorNoFolderSpecified": {
+    "message": "Nie określono folderu docelowego"
+  },
+  "errorUnknownActionType": {
+    "message": "Nieznany typ operacji"
+  },
+  "errorQuickStepNotFound": {
+    "message": "Nie znaleziono elementu Quick Step"
+  },
+  "errorNoActionsAssigned": {
+    "message": "Nie przypisano żadnych operacji"
+  },
+  "errorNoMessageSelected": {
+    "message": "Nie wybrano ani nie wyświetlono żadnej wiadomości. Najpierw otwórz lub wybierz wiadomość."
+  },
+  "optionsSettings": {
+    "message": "Ustawienia"
+  },
+  "optionsSectionPopupBehavior": {
+    "message": "Zachowanie okna podręcznego"
+  },
+  "optionsAutoClosePopupLabel": {
+    "message": "Automatycznie zamykaj okno podręczne po wykonaniu Quick Step"
+  },
+  "optionsAutoClosePopupHint": {
+    "message": "Gdy ta opcja jest wyłączona, okno podręczne pozostaje otwarte po wykonaniu Quick Step."
+  },
+  "optionsSectionImportExport": {
+    "message": "Import i eksport"
+  },
+  "optionsExportSteps": {
+    "message": "Eksportuj Quick Steps"
+  },
+  "optionsImportSteps": {
+    "message": "Importuj Quick Steps"
+  },
+  "optionsImportExportHint": {
+    "message": "Eksport zapisuje wszystkie Quick Steps w pliku JSON, który można wykorzystać jako kopię zapasową lub przenieść na inny komputer. Import wczytuje Quick Steps z wybranego pliku JSON."
+  },
+  "optionsImportChoiceMessage": {
+    "message": "Liczba Quick Steps znalezionych w pliku: $1. Jak chcesz je zaimportować?"
+  },
+  "optionsImportMerge": {
+    "message": "Połącz z istniejącymi"
+  },
+  "optionsImportReplace": {
+    "message": "Zastąp wszystkie"
+  },
+  "optionsToastImportInvalid": {
+    "message": "Ten plik nie wygląda na prawidłowy plik eksportu Quick Steps."
+  },
+  "optionsToastImportEmpty": {
+    "message": "Nie znaleziono prawidłowych Quick Steps w tym pliku."
+  },
+  "optionsToastImported": {
+    "message": "Liczba zaimportowanych Quick Steps: $1."
+  },
+  "optionsToastExported": {
+    "message": "Quick Steps zostały wyeksportowane."
+  },
+  "optionsToastSettingsSaved": {
+    "message": "Ustawienia zapisane."
+  },
+  "optionsBehavior": {
+    "message": "Zachowanie"
+  },
+  "optionsEnabledLabel": {
+    "message": "Włączony"
+  },
+  "optionsAccountsLabel": {
+    "message": "Konta"
+  },
+  "optionsAccountsAll": {
+    "message": "Wszystkie konta"
+  },
+  "optionsAccountsCount": {
+    "message": "$COUNT$ z $TOTAL$ kont",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "optionsDuplicateStep": {
+    "message": "Powiel"
+  },
+  "optionsDuplicateCopyName": {
+    "message": "$NAME$ (kopia)",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsToastDuplicatedStep": {
+    "message": "Quick Step został powielony."
+  },
+  "optionsToastDuplicatedFolder": {
+    "message": "Folder został powielony."
+  },
+  "optionsNewFolder": {
+    "message": "Nowy folder"
+  },
+  "optionsFolderNamePlaceholder": {
+    "message": "Nazwa folderu…"
+  },
+  "optionsFolderDefaultName": {
+    "message": "Folder bez nazwy"
+  },
+  "optionsFolderCollapse": {
+    "message": "Zwiń folder"
+  },
+  "optionsFolderExpand": {
+    "message": "Rozwiń folder"
+  },
+  "optionsFolderAddStep": {
+    "message": "+ Quick Step"
+  },
+  "optionsFolderAddFolder": {
+    "message": "+ Podfolder"
+  },
+  "optionsConfirmDeleteFolderMessage": {
+    "message": "Usunąć folder „$NAME$”?\n\nQuick Steps z tego folderu (liczba: $COUNT$) zostaną przeniesione o jeden poziom wyżej.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "optionsFolderFlattenLabel": {
+    "message": "Spłaszcz folder w oknie podręcznym"
+  },
+  "optionsFolderDisplayGroup": {
+    "message": "Grupa"
+  },
+  "optionsFolderDisplayFlat": {
+    "message": "Płaska lista (bez grupowania)"
+  },
+  "optionsFolderGroupHint": {
+    "message": "Wyświetla elementy w rozwijanym folderze."
+  },
+  "optionsFolderFlatHint": {
+    "message": "Nagłówek folderu jest ukryty. Jego zawartość (Quick Steps i podfoldery) jest wyświetlana bezpośrednio na liście."
+  },
+  "optionsShowSearchBarLabel": {
+    "message": "Pokaż pasek wyszukiwania w oknie podręcznym"
+  },
+  "optionsSearchBarMinStepsPrefix": {
+    "message": "gdy istnieje więcej niż"
+  },
+  "optionsSearchBarMinStepsSuffix": {
+    "message": "Quick Steps"
+  },
+  "searchPlaceholder": {
+    "message": "Szukaj…"
+  },
+  "searchNoResults": {
+    "message": "Brak wyników"
+  },
+  "optionsIconLabel": {
+    "message": "Ikona"
+  },
+  "optionsIconNone": {
+    "message": "Brak ikony"
+  },
+  "optionsIconCustomPlaceholder": {
+    "message": "Lub wprowadź własną ikonę…"
+  }
+}
